@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مكتبة امين لحنين: إزالة الخلفية وتحسين الوجه مجانًا</title>
+<meta name="description" content="أزل خلفية صورك أو حسّن وضوح الوجوه مجانًا، داخل متصفحك ودون رفع الصور.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312211b'/%3E%3Cpath d='M16 6a10 10 0 0 1 0 20z' fill='%2324c46b'/%3E%3Cpath d='M16 6a10 10 0 0 0 0 20z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700&display=swap" rel="stylesheet" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="./">مكتبة امين لحنين</a>
+  <p>مجاني، وصورك لا تغادر جهازك</p>
+</header>
+
+<main>
+  <h1>ماذا تريد أن تفعل بصورتك؟</h1>
+
+  <div class="tools" role="group" aria-label="اختر الأداة">
+    <button type="button" data-tool="bg" aria-pressed="true">
+      <strong>إزالة الخلفية</strong><span>صورة PNG شفافة بالحجم الأصلي</span>
+    </button>
+    <button type="button" data-tool="face" aria-pressed="false">
+      <strong>تحسين الوجه</strong><span>للوجوه الضبابية والصور القديمة</span>
+    </button>
+  </div>
+
+  <div class="bench">
+    <section class="stage" id="stage" data-state="empty" aria-live="polite">
+      <input type="file" id="file" accept="image/*" aria-label="اختر صورة">
+
+      <label class="drop" for="file">
+        <b id="dropTitle">ضع الصورة هنا لإزالة خلفيتها</b>
+        <span class="btn">اختر صورة</span>
+        <small>أو اسحبها إلى هنا، أو الصقها بـ Ctrl+V</small>
+      </label>
+
+      <div class="frame" id="frame">
+        <img id="before" alt="الصورة الأصلية">
+        <div class="after" id="afterWrap"><canvas id="after"></canvas></div>
+        <div class="divider" aria-hidden="true"></div>
+        <span class="tag tag-after" aria-hidden="true">بعد</span>
+        <span class="tag tag-before" aria-hidden="true">قبل</span>
+        <input type="range" id="split" dir="ltr" min="0" max="100" step="0.5" value="50" aria-label="المقارنة بين قبل وبعد">
+        <div class="busy">
+          <p id="busyText">جارٍ التحضير</p>
+          <progress id="bar" max="1"></progress>
+          <small id="busyNote"></small>
+          <button type="button" class="btn quiet" id="cancel">إلغاء</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <p class="error" id="error" role="alert" hidden></p>
+
+      <div data-for="bg">
+        <fieldset id="quality">
+          <legend>الدقة</legend>
+          <label><input type="radio" name="quality" value="high"><span>عالية<small>أدق حول الشعر، وتحميل أول 123MB</small></span></label>
+          <label><input type="radio" name="quality" value="fast"><span>سريعة<small>للأجهزة الضعيفة، وتحميل أول 88MB</small></span></label>
+        </fieldset>
+        <fieldset id="backdrop" class="needs-result">
+          <legend>الخلفية الجديدة</legend>
+          <div class="swatches">
+            <label title="شفافة"><input type="radio" name="backdrop" value="" checked aria-label="شفافة"><i class="checker"></i></label>
+            <label title="بيضاء"><input type="radio" name="backdrop" value="#ffffff" aria-label="بيضاء"><i style="background:#fff"></i></label>
+            <label title="سوداء"><input type="radio" name="backdrop" value="#000000" aria-label="سوداء"><i style="background:#000"></i></label>
+            <label title="زرقاء"><input type="radio" name="backdrop" value="#2f6fb5" aria-label="زرقاء"><i style="background:#2f6fb5"></i></label>
+            <label title="لون آخر"><input type="radio" name="backdrop" value="custom" aria-label="لون آخر"><input type="color" id="color" value="#24c46b" aria-label="اختر لونًا"></label>
+          </div>
+        </fieldset>
+      </div>
+
+      <div data-for="face" hidden>
+        <p class="hint" id="faceHint">يعيد بناء تفاصيل العينين والبشرة والفم. التحميل الأول 170MB.</p>
+        <div class="field needs-result">
+          <label for="strength">قوة التحسين <output id="strengthOut">80%</output></label>
+          <input type="range" id="strength" min="0" max="100" value="80">
+          <small>خفّضها إذا تغيّرت ملامح الشخص.</small>
+        </div>
+        <fieldset id="scale" class="needs-result">
+          <legend>حجم الصورة</legend>
+          <div class="sizes">
+            <label><input type="radio" name="scale" value="1"><span>×1</span></label>
+            <label><input type="radio" name="scale" value="2"><span>×2</span></label>
+            <label><input type="radio" name="scale" value="4"><span>×4</span></label>
+          </div>
+        </fieldset>
+      </div>
+
+      <button type="button" class="btn" id="run" hidden>ابدأ</button>
+
+      <div class="needs-result actions">
+        <button type="button" class="btn" id="download">تحميل الصورة PNG</button>
+        <p class="hint" id="dims"></p>
+        <button type="button" class="btn quiet" id="chain"></button>
+      </div>
+      <label class="btn quiet" id="another" for="file" hidden>صورة أخرى</label>
+    </aside>
+  </div>
+
+  <footer>
+    <p>عند أول استخدام ينزّل المتصفح نموذج الذكاء الاصطناعي ويحفظه، فتصبح المرات التالية أسرع.</p>
+    <p>النماذج: <span dir="ltr">BiRefNet (MIT), ormbg (Apache-2.0), GFPGAN v1.4 (Apache-2.0), YuNet (MIT)</span></p>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
