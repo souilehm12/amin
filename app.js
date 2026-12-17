@@ -1,17 +1,24 @@
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), frame = $('frame');
-const MAX_PIXELS = 50e6;
+const MAX_PIXELS = 50e6, MAX_PIXELS_ZIP = 150e6;
+const MB = 1024 * 1024; // كما يعرضها ويندوز
 
 const TEXT = {
   bg: { drop: 'ضع الصورة هنا لإزالة خلفيتها', run: 'أزل الخلفية', chain: 'حسّن الوجه في هذه النتيجة' },
   face: { drop: 'ضع صورة فيها وجه لتحسينه', run: 'حسّن الوجه', chain: 'أزل خلفية هذه النتيجة' },
+  zip: { drop: 'ضع الصورة هنا لتصغير حجمها', run: 'اضغط الصورة' },
 };
 const ERRORS = {
   network: 'انقطع تحميل النموذج. تحقق من الإنترنت ثم أعد المحاولة.',
   noface: 'لم نجد وجهًا واضحًا في الصورة. جرّب صورة يظهر فيها الوجه من الأمام.',
   nosubject: 'لم نتمكن من تمييز العنصر الرئيسي. جرّب صورة يكون فيها أوضح عن الخلفية.',
   decode: 'تعذّر فتح هذا الملف. استخدم صورة JPG أو PNG أو WebP.',
-  big: 'الصورة أكبر من 50 ميغابكسل. صغّرها ثم أعد المحاولة.',
+  big: 'أبعاد الصورة أكبر من 50 ميغابكسل، وهو حد هذه الأداة.',
+  bigZip: 'أبعاد الصورة أكبر من 150 ميغابكسل، ولا يستطيع المتصفح معالجتها.',
+  target: 'اكتب حجمًا أكبر من 0.05 ميغابايت.',
+  already: 'حجم صورتك أصغر من ذلك أصلًا. اكتب رقمًا أصغر ثم أعد المحاولة.',
+  toosmall: 'لا يمكن الوصول إلى هذا الحجم الصغير. اكتب رقمًا أكبر.',
+  format: 'متصفحك لا يدعم الحفظ بصيغة WebP. اختر JPG.',
 };
 
 let tool = 'bg';
@@ -19,6 +26,8 @@ let source = null;          // { bitmap, name, url }
 let results = {};           // نتيجة كل أداة للصورة الحالية
 let worker = null, workerTool = null, timer = null, loadId = 0;
 const gpuOk = { bg: true, face: false };
+const tooBig = () => source.bitmap.width * source.bitmap.height > (tool === 'zip' ? MAX_PIXELS_ZIP : MAX_PIXELS);
+const fmt = (bytes) => { const m = bytes / MB; return (m >= 10 ? m.toFixed(1) : m.toFixed(2)) + 'MB'; };
 
 const isPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
 const startQuality = isPhone || !navigator.gpu ? 'fast' : 'high';
@@ -34,7 +43,7 @@ function setState(s) {
   if (s !== 'busy') clearInterval(timer);
   $('run').hidden = !(s === 'ready');
   $('another').hidden = s === 'empty' || s === 'busy';
-  $('quality').disabled = s === 'busy';
+  for (const f of ['quality', 'zipSet', 'format']) $(f).disabled = s === 'busy';
 }
 
 function showError(msg) {
@@ -49,7 +58,9 @@ function selectTool(t) {
   for (const d of document.querySelectorAll('[data-for]')) d.hidden = d.dataset.for !== t;
   $('dropTitle').textContent = TEXT[t].drop;
   $('run').textContent = TEXT[t].run;
-  $('chain').textContent = TEXT[t].chain;
+  $('chain').textContent = TEXT[t].chain || '';
+  $('chain').hidden = $('chainZip').hidden = t === 'zip';
+  $('download').textContent = t === 'zip' ? 'تحميل الصورة' : 'تحميل الصورة PNG';
   showError();
   if (!source) return setState('empty');
   if (results[t]) { setState('done'); render(); } else setState('ready');
@@ -61,6 +72,7 @@ function backdropColor() {
 }
 
 function outputSize() {
+  if (tool === 'zip') return [results.zip.w, results.zip.h];
   const k = tool === 'face' ? +picked('scale') : 1;
   return [source.bitmap.width * k, source.bitmap.height * k];
 }
@@ -69,6 +81,7 @@ function paint(canvas, w, h) {
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
+  if (tool === 'zip') return ctx.drawImage(results.zip.preview, 0, 0, w, h);
   if (tool === 'bg') {
     const color = backdropColor();
     if (color) { ctx.fillStyle = color; ctx.fillRect(0, 0, w, h); }
@@ -91,6 +104,12 @@ function render() {
   const k = Math.min(1, 2000 / Math.max(w, h)); // المعاينة مصغّرة، والتحميل بالحجم الكامل
   paint($('after'), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
   $('strengthOut').textContent = $('strength').value + '%';
+  if (tool === 'zip') {
+    const now = results.zip.blob.size, was = source.file.size;
+    $('dims').innerHTML = `كانت <bdi>${fmt(was)}</bdi> وأصبحت <b><bdi>${fmt(now)}</bdi></b><br>` +
+      `<bdi dir="ltr">${w} × ${h}</bdi> بكسل${w < source.bitmap.width ? '، صُغّرت الأبعاد لبلوغ الحجم' : '، بالأبعاد الأصلية'}`;
+    return;
+  }
   $('dims').innerHTML = `<bdi dir="ltr">${w} × ${h}</bdi> بكسل، دون ضغط`;
 }
 
@@ -108,13 +127,13 @@ async function loadFile(file) {
   }
   if (id !== loadId) return bitmap.close();
   const px = bitmap.width * bitmap.height;
-  if (px > MAX_PIXELS) {
+  if (px > (tool === 'zip' ? MAX_PIXELS_ZIP : MAX_PIXELS)) {
     bitmap.close();
     setState(source ? (results[tool] ? 'done' : 'ready') : 'empty');
-    return showError(ERRORS.big);
+    return showError(tool === 'zip' ? ERRORS.bigZip : ERRORS.big);
   }
   if (source) URL.revokeObjectURL(source.url);
-  source = { bitmap, name: (file.name || 'image').replace(/\.[^.]+$/, ''), url: URL.createObjectURL(file) };
+  source = { bitmap, file, name: (file.name || 'image').replace(/\.[^.]+$/, ''), url: URL.createObjectURL(file) };
   results = {};
   $('before').src = source.url;
   frame.style.setProperty('--ar', bitmap.width / bitmap.height);
@@ -124,6 +143,8 @@ async function loadFile(file) {
   }
   const want = Math.max(bitmap.width, bitmap.height) < 1500 ? '2' : '1';
   document.querySelector(`[name=scale][value="${want}"]`).checked = true;
+  // صورة أصغر من الحجم المكتوب: نقترح ربع حجمها
+  if (file.size <= $('target').value * MB) $('target').value = Math.max(0.05, +(file.size / MB / 4).toFixed(2));
   process();
 }
 
@@ -151,6 +172,9 @@ function countUp(text) {
 
 async function process() {
   showError();
+  const target = $('target').value * MB;
+  const problem = tooBig() ? (tool === 'zip' ? 'bigZip' : 'big') : tool !== 'zip' ? '' : !(target >= 0.05 * MB) ? 'target' : source.file.size <= target ? 'already' : '';
+  if (problem) { setState('ready'); return showError(ERRORS[problem]); }
   setState('busy');
   busy('جارٍ التحضير');
   const t = tool, quality = picked('quality'), src = source;
@@ -189,17 +213,20 @@ async function process() {
       clearInterval(timer);
       const mb = (n) => Math.round(n / 1e6);
       busy('تحميل النموذج لأول مرة', data.total ? `${mb(data.loaded)} من ${mb(data.total)}MB` : `${mb(data.loaded)}MB`, data.total ? data.loaded / data.total : null);
-    } else if (data.stage === 'load') countUp('تجهيز النموذج');
+    } else if (data.stage === 'compress') countUp('ضغط الصورة');
+    else if (data.stage === 'load') countUp('تجهيز النموذج');
     else if (data.stage === 'detect') countUp('البحث عن الوجه');
     else if (data.stage === 'finish') countUp('تنظيف الحواف');
     else if (data.stage === 'run') countUp(t === 'bg' ? 'إزالة الخلفية' : data.count > 1 ? `تحسين الوجه ${data.index} من ${data.count}` : 'تحسين الوجه');
   };
-  w.postMessage({ tool: t, bitmap: src.bitmap, opts: { quality, gpu: gpuOk[t] } });
+  if (t === 'zip') w.postMessage({ tool: t, file: src.file, opts: { target, format: picked('format') } });
+  else w.postMessage({ tool: t, bitmap: src.bitmap, opts: { quality, gpu: gpuOk[t] } });
 }
 
 /* ---------- الحفظ ---------- */
 
 async function exportBlob() {
+  if (tool === 'zip') return results.zip.blob;
   const c = document.createElement('canvas');
   paint(c, ...outputSize());
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
@@ -215,7 +242,7 @@ async function withExport(button, use) {
   button.disabled = false;
 }
 
-const exportName = () => source.name + (tool === 'bg' ? '-no-bg' : '-enhanced') + '.png';
+const exportName = () => source.name + (tool === 'zip' ? (results.zip.blob.type === 'image/webp' ? '-small.webp' : '-small.jpg') : (tool === 'bg' ? '-no-bg' : '-enhanced') + '.png');
 
 /* ---------- الأحداث ---------- */
 
@@ -242,6 +269,18 @@ $('chain').onclick = () => withExport($('chain'), (blob) => {
   selectTool(tool === 'bg' ? 'face' : 'bg');
   return loadFile(file);
 });
+
+$('chainZip').onclick = () => withExport($('chainZip'), (blob) => {
+  const file = new File([blob], exportName(), { type: 'image/png' });
+  // نتيجة شفافة: WebP يحفظ شفافيتها
+  if (tool === 'bg' && !backdropColor()) document.querySelector('[name=format][value="image/webp"]').checked = true;
+  selectTool('zip');
+  return loadFile(file);
+});
+const zipChanged = () => { if (source && stage.dataset.state !== 'busy') { delete results.zip; showError(); setState('ready'); } };
+$('target').oninput = $('format').onchange = zipChanged;
+$('target').onkeydown = (e) => { if (e.key === 'Enter' && source && stage.dataset.state === 'ready') process(); };
+for (const b of document.querySelectorAll('[data-mb]')) b.onclick = () => { $('target').value = b.dataset.mb; zipChanged(); };
 
 addEventListener('paste', (e) => loadFile([...(e.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'))));
 addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('over'); });

@@ -24,7 +24,7 @@ h1 { font-size: clamp(1.5rem, 3.4vw, 2.25rem); line-height: 1.4; margin: 20px 0;
 button, input, label { font: inherit; }
 :focus-visible { outline: 3px solid var(--key-deep); outline-offset: 2px; }
 
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
 .tools button {
   text-align: start; padding: 16px 20px; border: 2px solid transparent; border-radius: 12px;
   background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); cursor: pointer;
@@ -71,9 +71,13 @@ legend, .field label { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .field label { display: flex; justify-content: space-between; }
 .panel small, .hint { color: var(--muted); font-size: .8125rem; line-height: 1.6; }
 .hint { margin: 0; }
-#quality label { display: flex; gap: 10px; padding-block: 6px; cursor: pointer; }
-#quality input { margin-top: 7px; accent-color: var(--key-deep); flex: none; width: 16px; height: 16px; }
-#quality small { display: block; }
+:is(#quality, #format) label { display: flex; gap: 10px; padding-block: 6px; cursor: pointer; }
+:is(#quality, #format) input { margin-top: 7px; accent-color: var(--key-deep); flex: none; width: 16px; height: 16px; }
+:is(#quality, #format) small { display: block; }
+.target { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.target input { width: 110px; padding: 8px 12px; border: 1px solid #8c9891; border-radius: 8px; font-weight: 700; font-size: 1.125rem; text-align: center; color: var(--ink); background: #fff; }
+.presets button { padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+.presets button:hover { background: var(--paper); }
 #strength { width: 100%; accent-color: var(--key-deep); }
 
 .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -113,7 +117,9 @@ footer p { margin: 0 0 4px; }
   header, main { padding-inline: 14px; }
 }
 @media (max-width: 520px) {
-  .tools button { padding: 12px 14px; }
+  .tools { gap: 8px; }
+  .tools button { padding: 10px 6px; text-align: center; }
+  .tools strong { font-size: .9375rem; }
   .tools span { display: none; }
   header p { font-size: .75rem; }
 }

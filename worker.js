@@ -295,8 +295,50 @@ async function enhanceFaces(bmp, { gpu }) {
   postMessage({ type: 'done', result: patches }, patches.map((p) => p.bitmap));
 }
 
-onmessage = async ({ data: { tool, bitmap, opts } }) => {
+/* ---------- ضغط الصورة ---------- */
+
+// أعلى جودة لا يتجاوز ملفها الحجم المطلوب. لا نصغّر الأبعاد إلا إذا لم تكفِ الجودة وحدها.
+async function compress(file, { target, format }) {
+  say('compress');
+  const bmp = await createImageBitmap(file);
+  const LOW = 0.55;
+  let k = 1, best = null, w, h;
+  for (let round = 0; round < 8 && !best; round++) {
+    w = Math.max(1, Math.round(bmp.width * k));
+    h = Math.max(1, Math.round(bmp.height * k));
+    const c = new OffscreenCanvas(w, h), ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    if (format === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+    ctx.drawImage(bmp, 0, 0, w, h);
+    const encode = async (quality) => {
+      const blob = await c.convertToBlob({ type: format, quality });
+      if (blob.type !== format) throw new Error('format'); // متصفح لا يكتب WebP
+      return blob;
+    };
+    const top = await encode(0.95);
+    if (top.size <= target) { best = top; break; }
+    const low = await encode(LOW);
+    if (low.size > target) {
+      k *= Math.min(0.9, Math.sqrt(target / low.size) * 0.98);
+      continue;
+    }
+    best = low;
+    let lo = LOW, hi = 0.95;
+    for (let i = 0; i < 5; i++) {
+      const q = (lo + hi) / 2, blob = await encode(q);
+      if (blob.size <= target) { best = blob; lo = q; } else hi = q;
+    }
+  }
+  bmp.close();
+  if (!best) throw new Error('toosmall');
+  const p = Math.min(1, 2000 / Math.max(w, h));
+  const preview = await createImageBitmap(best, { resizeWidth: Math.max(1, Math.round(w * p)), resizeHeight: Math.max(1, Math.round(h * p)), resizeQuality: 'high' });
+  postMessage({ type: 'done', result: { blob: best, preview, w, h } }, [preview]);
+}
+
+onmessage = async ({ data: { tool, bitmap, file, opts } }) => {
   try {
+    if (tool === 'zip') return await compress(file, opts);
     const gpu = opts.gpu && !!(await navigator.gpu?.requestAdapter().catch(() => null));
     opts = { ...opts, gpu };
     postMessage({ type: 'device', gpu });

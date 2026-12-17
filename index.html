@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مكتبة امين لحنين: إزالة الخلفية وتحسين الوجه مجانًا</title>
-<meta name="description" content="أزل خلفية صورك أو حسّن وضوح الوجوه مجانًا، داخل متصفحك ودون رفع الصور.">
+<title>مكتبة امين لحنين: إزالة الخلفية وتحسين الوجه وضغط الصور مجانًا</title>
+<meta name="description" content="أزل خلفية صورك أو حسّن وضوح الوجوه أو صغّر حجم الملفات مجانًا، داخل متصفحك ودون رفع الصور.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312211b'/%3E%3Cpath d='M16 6a10 10 0 0 1 0 20z' fill='%2324c46b'/%3E%3Cpath d='M16 6a10 10 0 0 0 0 20z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,6 +26,9 @@
     </button>
     <button type="button" data-tool="face" aria-pressed="false">
       <strong>تحسين الوجه</strong><span>للوجوه الضبابية والصور القديمة</span>
+    </button>
+    <button type="button" data-tool="zip" aria-pressed="false">
+      <strong>ضغط الصورة</strong><span>ملف أصغر بالميغابايت الذي تحدده</span>
     </button>
   </div>
 
@@ -93,12 +96,33 @@
         </fieldset>
       </div>
 
+      <div data-for="zip" hidden>
+        <fieldset id="zipSet">
+          <legend>الحجم الأقصى بعد الضغط</legend>
+          <div class="target">
+            <input type="number" id="target" min="0.05" max="500" step="any" value="5" inputmode="decimal" dir="ltr" aria-label="الحجم الأقصى بالميغابايت">
+            <span>ميغابايت</span>
+          </div>
+          <div class="sizes presets">
+            <button type="button" data-mb="1">1MB</button>
+            <button type="button" data-mb="5">5MB</button>
+            <button type="button" data-mb="10">10MB</button>
+          </div>
+        </fieldset>
+        <fieldset id="format">
+          <legend>نوع الملف</legend>
+          <label><input type="radio" name="format" value="image/jpeg" checked><span>JPG<small>يفتح في كل مكان، والشفاف يصبح أبيض</small></span></label>
+          <label><input type="radio" name="format" value="image/webp"><span>WebP<small>جودة أعلى بالحجم نفسه، ويحفظ الشفافية</small></span></label>
+        </fieldset>
+      </div>
+
       <button type="button" class="btn" id="run" hidden>ابدأ</button>
 
       <div class="needs-result actions">
         <button type="button" class="btn" id="download">تحميل الصورة PNG</button>
         <p class="hint" id="dims"></p>
         <button type="button" class="btn quiet" id="chain"></button>
+        <button type="button" class="btn quiet" id="chainZip">صغّر حجم هذه النتيجة</button>
       </div>
       <label class="btn quiet" id="another" for="file" hidden>صورة أخرى</label>
     </aside>
