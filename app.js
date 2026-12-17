@@ -181,7 +181,7 @@ async function process() {
   // عامل واحد في كل مرة: إغلاقه يحرر ذاكرة النموذج السابق
   const key = t === 'bg' ? t + quality : t;
   if (workerTool !== key) stopWorker();
-  if (!worker) { worker = new Worker('worker.js', { type: 'module' }); workerTool = key; }
+  if (!worker) { worker = new Worker('worker.js' + new URL(import.meta.url).search, { type: 'module' }); workerTool = key; }
   const w = worker;
   let usedGpu = false;
 
